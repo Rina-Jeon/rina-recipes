@@ -227,6 +227,49 @@
     background: color-mix(in srgb, #000 12%, transparent);
   }
 
+  /* 컬렉션(카테고리) 칩 줄 */
+  .chips.cats {
+    padding: 10px 0 0;
+    gap: 6px;
+  }
+
+  .chips.cats .chip {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+
+  .chips.cats .chip[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--bg);
+  }
+
+  .chips.cats .chip[aria-pressed="true"] .n {
+    color: var(--bg);
+    background: color-mix(in srgb, #fff 25%, transparent);
+  }
+
+  .more-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 22px 0 6px;
+  }
+
+  .more {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    padding: 11px 22px;
+    cursor: pointer;
+  }
+
+  .more:hover { border-color: var(--accent); color: var(--accent); }
+
   /* ── main ─────────────────────────────── */
   main { padding: 18px 0 40px; }
 
@@ -431,6 +474,8 @@
       </div>
     </div>
 
+    <div class="chips cats" id="cats" role="group" aria-label="저장 컬렉션"></div>
+
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7"></circle>
@@ -454,14 +499,18 @@
 
   <div class="grid" id="grid"></div>
 
+  <div class="more-wrap" id="more-wrap" hidden>
+    <button class="more" id="more" type="button">더 보기</button>
+  </div>
+
   <div class="empty" id="empty" hidden>
     <span class="big" aria-hidden="true">🥲</span>
     <span id="empty-text">조건에 맞는 레시피가 없어요.</span>
   </div>
 
   <footer class="foot">
-    요리 릴스를 저장할 때마다 <code>recipes.json</code>에 항목을 하나씩 추가하면 이 화면에 바로 반영됩니다.<br>
-    재료는 띄어쓰기 없이 짧게(예: <code>대파</code>, <code>간장</code>) 적어 주세요.
+    인스타그램 저장 컬렉션(그냥요리·다이어트요리·베이킹)과 저장됨에만 있던 요리 게시물을 모아 두었습니다.<br>
+    재료는 캡션에 적힌 것만 담았고, 재료가 없는 게시물은 <strong>재료 정보 없음</strong>으로 표시됩니다. 카드를 누르면 원본 릴스로 이동합니다.
   </footer>
 </main>
 
@@ -469,17 +518,22 @@
 (function () {
   "use strict";
 
-  var state = { recipes: [], query: "", picked: new Set() };
+  var PAGE = 60;
+
+  var state = { recipes: [], query: "", picked: new Set(), cat: "전체", shown: PAGE };
 
   var el = {
     q: document.getElementById("q"),
     clear: document.getElementById("clear"),
     chips: document.getElementById("chips"),
+    cats: document.getElementById("cats"),
     grid: document.getElementById("grid"),
     count: document.getElementById("count"),
     reset: document.getElementById("reset"),
     empty: document.getElementById("empty"),
-    emptyText: document.getElementById("empty-text")
+    emptyText: document.getElementById("empty-text"),
+    moreWrap: document.getElementById("more-wrap"),
+    more: document.getElementById("more")
   };
 
   function esc(s) {
@@ -492,7 +546,6 @@
     return String(s).toLowerCase().replace(/\s+/g, " ").trim();
   }
 
-  // 검색어를 <mark>로 감싼 안전한 HTML
   function mark(text, tokens) {
     var safe = esc(text);
     if (!tokens.length) return safe;
@@ -514,14 +567,15 @@
     return q ? q.split(" ").filter(Boolean) : [];
   }
 
-  function haystack(r) {
-    return norm([r.title].concat(r.ingredients || [], [r.note || ""]).join(" "));
+  function catOrder(c) {
+    return { "그냥요리": 0, "다이어트요리": 1, "베이킹": 2, "미분류요리": 3 }[c] === undefined ? 9 : { "그냥요리": 0, "다이어트요리": 1, "베이킹": 2, "미분류요리": 3 }[c];
   }
 
   function matches(r) {
+    if (state.cat !== "전체" && (r.cat || "미분류요리") !== state.cat) return false;
     var t = tokens();
     if (t.length) {
-      var h = haystack(r);
+      var h = norm([r.title].concat(r.ingredients || [], [r.note || ""]).join(" "));
       for (var i = 0; i < t.length; i++) {
         if (h.indexOf(t[i]) === -1) return false;
       }
@@ -539,21 +593,25 @@
 
   function reelHref(r) {
     if (r.reel) return r.reel;
-    // 샘플처럼 아직 릴스 링크가 없을 때: 인스타그램에서 요리 이름으로 찾아보기
     return "https://www.instagram.com/explore/search/keyword/?q=" + encodeURIComponent(r.title || "");
   }
 
   function cardHTML(r) {
     var t = tokens();
-    var tags = (r.ingredients || []).map(function (i) {
+    var ings = r.ingredients || [];
+    var tags = ings.map(function (i) {
       var isHit = t.some(function (x) { return norm(i).indexOf(x) !== -1; });
       return '<span class="tag' + (isHit ? " hit" : "") + '">' + mark(i, t) + "</span>";
     }).join("");
 
-    var badge = r.sample ? '<span class="badge">샘플</span>' : "";
-    var label = r.reel ? "릴스 열기" : "인스타그램에서 찾기";
+    if (!ings.length) {
+      tags = '<span class="tag">재료 정보 없음</span>';
+    }
 
-    return '' +
+    var badge = r.sample ? '<span class="badge">샘플</span>' :
+      (r.cat ? '<span class="badge">' + esc(r.cat) + "</span>" : "");
+
+    return "" +
       '<article class="card">' +
         '<div class="card-head">' +
           "<h2>" + mark(r.title || "제목 없음", t) + "</h2>" + badge +
@@ -561,10 +619,27 @@
         '<div class="tags">' + tags + "</div>" +
         (r.note ? '<p class="note' + (t.length ? " hit" : "") + '">' + mark(r.note, t) + "</p>" : "") +
         '<a class="go" href="' + esc(reelHref(r)) + '" target="_blank" rel="noopener noreferrer">' +
-          esc(label) +
+          "릴스 열기" +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg>' +
         "</a>" +
       "</article>";
+  }
+
+  function renderCats() {
+    var counts = new Map();
+    state.recipes.forEach(function (r) {
+      var c = r.cat || "미분류요리";
+      counts.set(c, (counts.get(c) || 0) + 1);
+    });
+    var list = Array.from(counts.entries()).sort(function (a, b) {
+      return catOrder(a[0]) - catOrder(b[0]);
+    });
+    var html = '<button class="chip" type="button" data-cat="전체" aria-pressed="' + (state.cat === "전체") + '">전체<span class="n">' + state.recipes.length + "</span></button>";
+    html += list.map(function (e) {
+      return '<button class="chip" type="button" data-cat="' + esc(e[0]) + '" aria-pressed="' + (state.cat === e[0]) + '">' +
+        esc(e[0]) + '<span class="n">' + e[1] + "</span></button>";
+    }).join("");
+    el.cats.innerHTML = html;
   }
 
   function renderChips() {
@@ -577,7 +652,7 @@
 
     var list = Array.from(counts.entries()).sort(function (a, b) {
       return b[1] - a[1] || a[0].localeCompare(b[0], "ko");
-    });
+    }).slice(0, 30);
 
     el.chips.innerHTML = list.map(function (entry) {
       var name = entry[0], n = entry[1];
@@ -590,9 +665,9 @@
   function render() {
     var shown = state.recipes.filter(matches);
 
-    el.grid.innerHTML = shown.map(cardHTML).join("");
+    el.grid.innerHTML = shown.slice(0, state.shown).map(cardHTML).join("");
 
-    var filtering = !!(norm(state.query) || state.picked.size);
+    var filtering = !!(norm(state.query) || state.picked.size || state.cat !== "전체");
     el.reset.hidden = !filtering;
     el.clear.hidden = !state.query;
 
@@ -608,6 +683,8 @@
         ? "조건에 맞는 레시피가 없어요. 다른 재료로 찾아보실래요?"
         : "아직 저장된 레시피가 없어요.";
     }
+
+    el.moreWrap.hidden = shown.length <= state.shown;
   }
 
   function readQueryFromURL() {
@@ -621,6 +698,8 @@
           state.picked.add(s);
         });
       }
+      var c = p.get("cat");
+      if (c) state.cat = c;
     } catch (e) { /* URLSearchParams 미지원 무시 */ }
   }
 
@@ -634,6 +713,7 @@
         var list = Array.isArray(data) ? data : (data.recipes || []);
         state.recipes = list.filter(function (r) { return r && r.title; });
         readQueryFromURL();
+        renderCats();
         renderChips();
         render();
       })
@@ -647,12 +727,14 @@
 
   el.q.addEventListener("input", function () {
     state.query = el.q.value;
+    state.shown = PAGE;
     render();
   });
 
   el.clear.addEventListener("click", function () {
     state.query = "";
     el.q.value = "";
+    state.shown = PAGE;
     el.q.focus();
     render();
   });
@@ -664,18 +746,35 @@
     if (state.picked.has(ing)) state.picked.delete(ing);
     else state.picked.add(ing);
     btn.setAttribute("aria-pressed", state.picked.has(ing) ? "true" : "false");
+    state.shown = PAGE;
+    render();
+  });
+
+  el.cats.addEventListener("click", function (e) {
+    var btn = e.target.closest(".chip");
+    if (!btn) return;
+    state.cat = btn.getAttribute("data-cat");
+    state.shown = PAGE;
+    renderCats();
+    render();
+  });
+
+  el.more.addEventListener("click", function () {
+    state.shown += PAGE;
     render();
   });
 
   el.reset.addEventListener("click", function () {
     state.query = "";
     state.picked.clear();
+    state.cat = "전체";
+    state.shown = PAGE;
     el.q.value = "";
+    renderCats();
     renderChips();
     render();
   });
 
-  // 데스크톱: / 키로 검색창 포커스, Esc로 비우기
   document.addEventListener("keydown", function (e) {
     if (e.key === "/" && document.activeElement !== el.q) {
       e.preventDefault();
@@ -687,14 +786,13 @@
     }
   });
 
-  // 스크롤하면 제목 줄을 접어 검색창·칩만 상단에 남깁니다
   var header = document.querySelector("header.top");
   var ticking = false;
   window.addEventListener("scroll", function () {
     if (ticking) return;
     ticking = true;
     window.requestAnimationFrame(function () {
-      header.classList.toggle("compact", window.scrollY > 56);
+      header.classList.toggle("compact", window.scrollY > 96);
       ticking = false;
     });
   }, { passive: true });
