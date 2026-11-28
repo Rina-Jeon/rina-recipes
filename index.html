@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf7f2">
+<meta name="description" content="저장해 둔 요리 릴스를 요리 이름이나 재료로 바로 찾아보는 레시피 모음.">
+<title>리나의 레시피 · 재료로 찾는 요리 릴스</title>
+<style>
+  :root {
+    --bg: #fbf7f2;
+    --bg-soft: #f4ece3;
+    --card: #ffffff;
+    --ink: #2a2320;
+    --ink-soft: #5c514a;
+    --muted: #8b7f77;
+    --line: #ece1d6;
+    --accent: #e4572e;
+    --accent-ink: #ffffff;
+    --accent-soft: #fdeae2;
+    --shadow: 0 1px 2px rgba(42, 35, 32, .05), 0 8px 24px rgba(42, 35, 32, .06);
+    --radius: 16px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1715;
+      --bg-soft: #241e1b;
+      --card: #262019;
+      --ink: #f3ece5;
+      --ink-soft: #d6c9bf;
+      --muted: #a2958b;
+      --line: #3a302a;
+      --accent: #ff7a52;
+      --accent-ink: #241612;
+      --accent-soft: #3a251d;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+      "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+
+  /* ── header ───────────────────────────── */
+  header.top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(180%) blur(12px);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 0 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    max-height: 60px;
+    overflow: hidden;
+    transition: max-height .22s ease, opacity .18s ease, margin .22s ease;
+  }
+
+  /* 스크롤을 내리면 제목 줄을 접어 검색창과 칩만 남깁니다 (휴대폰 화면 확보) */
+  header.top.compact { padding-top: 8px; }
+  header.top.compact .brand { max-height: 0; opacity: 0; margin-bottom: 6px; }
+  header.top.compact .chips { padding: 8px 0 10px; }
+
+  .brand .logo {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    font-size: 21px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 19px;
+    letter-spacing: -.02em;
+    font-weight: 800;
+  }
+
+  .brand p {
+    margin: 1px 0 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .search svg {
+    position: absolute;
+    left: 14px;
+    width: 18px;
+    height: 18px;
+    stroke: var(--muted);
+    fill: none;
+    stroke-width: 2;
+    pointer-events: none;
+  }
+
+  .search input {
+    width: 100%;
+    height: 48px;
+    padding: 0 44px 0 42px;
+    font: inherit;
+    font-size: 16px; /* iOS 자동 확대 방지 */
+    color: var(--ink);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .search input::placeholder { color: var(--muted); }
+
+  .search input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .search input::-webkit-search-cancel-button { display: none; }
+
+  .search .clear {
+    position: absolute;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bg-soft);
+    color: var(--ink-soft);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .chips {
+    display: flex;
+    gap: 8px;
+    padding: 12px 0 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chips::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s, transform .1s;
+  }
+
+  .chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+  .chip:active { transform: scale(.97); }
+
+  .chip .n {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border-radius: 999px;
+    padding: 1px 6px;
+  }
+
+  .chip[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .chip[aria-pressed="true"] .n {
+    color: var(--accent-ink);
+    background: color-mix(in srgb, #000 12%, transparent);
+  }
+
+  /* ── main ─────────────────────────────── */
+  main { padding: 18px 0 40px; }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    min-height: 24px;
+  }
+
+  .count {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .count strong { color: var(--ink); font-weight: 700; }
+
+  .reset {
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    padding: 4px 2px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .card h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.015em;
+    line-height: 1.35;
+  }
+
+  .badge {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 2px 7px;
+    margin-top: 2px;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tag {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--bg-soft);
+    border-radius: 8px;
+    padding: 3px 8px;
+  }
+
+  .tag.hit {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .note {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .note.hit { color: var(--ink); }
+
+  .go {
+    align-self: flex-start;
+    margin-top: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .go svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .go:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .empty {
+    padding: 56px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .empty .big {
+    font-size: 32px;
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .empty strong { color: var(--ink); }
+
+  mark {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+
+  footer.foot {
+    margin-top: 34px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  footer.foot code {
+    font-size: 11.5px;
+    background: var(--bg-soft);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  @media (max-width: 480px) {
+    .wrap { padding: 0 14px; }
+    .brand h1 { font-size: 17.5px; }
+    .brand p { font-size: 12px; }
+    .grid { grid-template-columns: 1fr; gap: 12px; }
+    .card { padding: 15px; border-radius: 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🍳</span>
+      <div>
+        <h1>리나의 레시피</h1>
+        <p>저장한 요리 릴스를 재료로 바로 찾아보세요</p>
+      </div>
+    </div>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+      </svg>
+      <input id="q" type="search" inputmode="search" enterkeyhint="search"
+             placeholder="재료나 요리 이름으로 검색 (예: 계란, 두부, 양파)"
+             aria-label="재료나 요리 이름으로 검색" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="clear" id="clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+    </div>
+
+    <div class="chips" id="chips" role="group" aria-label="재료 빠른 필터"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="meta">
+    <span class="count" id="count" role="status" aria-live="polite"></span>
+    <button class="reset" id="reset" type="button" hidden>필터 초기화</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="empty" id="empty" hidden>
+    <span class="big" aria-hidden="true">🥲</span>
+    <span id="empty-text">조건에 맞는 레시피가 없어요.</span>
+  </div>
+
+  <footer class="foot">
+    요리 릴스를 저장할 때마다 <code>recipes.json</code>에 항목을 하나씩 추가하면 이 화면에 바로 반영됩니다.<br>
+    재료는 띄어쓰기 없이 짧게(예: <code>대파</code>, <code>간장</code>) 적어 주세요.
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var state = { recipes: [], query: "", picked: new Set() };
+
+  var el = {
+    q: document.getElementById("q"),
+    clear: document.getElementById("clear"),
+    chips: document.getElementById("chips"),
+    grid: document.getElementById("grid"),
+    count: document.getElementById("count"),
+    reset: document.getElementById("reset"),
+    empty: document.getElementById("empty"),
+    emptyText: document.getElementById("empty-text")
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function norm(s) {
+    return String(s).toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  // 검색어를 <mark>로 감싼 안전한 HTML
+  function mark(text, tokens) {
+    var safe = esc(text);
+    if (!tokens.length) return safe;
+    var pattern = tokens
+      .slice()
+      .sort(function (a, b) { return b.length - a.length; })
+      .map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); })
+      .join("|");
+    if (!pattern) return safe;
+    try {
+      return safe.replace(new RegExp("(" + pattern + ")", "gi"), "<mark>$1</mark>");
+    } catch (e) {
+      return safe;
+    }
+  }
+
+  function tokens() {
+    var q = norm(state.query);
+    return q ? q.split(" ").filter(Boolean) : [];
+  }
+
+  function haystack(r) {
+    return norm([r.title].concat(r.ingredients || [], [r.note || ""]).join(" "));
+  }
+
+  function matches(r) {
+    var t = tokens();
+    if (t.length) {
+      var h = haystack(r);
+      for (var i = 0; i < t.length; i++) {
+        if (h.indexOf(t[i]) === -1) return false;
+      }
+    }
+    if (state.picked.size) {
+      var ing = (r.ingredients || []).map(norm);
+      var ok = true;
+      state.picked.forEach(function (p) {
+        if (ing.indexOf(norm(p)) === -1) ok = false;
+      });
+      if (!ok) return false;
+    }
+    return true;
+  }
+
+  function reelHref(r) {
+    if (r.reel) return r.reel;
+    // 샘플처럼 아직 릴스 링크가 없을 때: 인스타그램에서 요리 이름으로 찾아보기
+    return "https://www.instagram.com/explore/search/keyword/?q=" + encodeURIComponent(r.title || "");
+  }
+
+  function cardHTML(r) {
+    var t = tokens();
+    var tags = (r.ingredients || []).map(function (i) {
+      var isHit = t.some(function (x) { return norm(i).indexOf(x) !== -1; });
+      return '<span class="tag' + (isHit ? " hit" : "") + '">' + mark(i, t) + "</span>";
+    }).join("");
+
+    var badge = r.sample ? '<span class="badge">샘플</span>' : "";
+    var label = r.reel ? "릴스 열기" : "인스타그램에서 찾기";
+
+    return '' +
+      '<article class="card">' +
+        '<div class="card-head">' +
+          "<h2>" + mark(r.title || "제목 없음", t) + "</h2>" + badge +
+        "</div>" +
+        '<div class="tags">' + tags + "</div>" +
+        (r.note ? '<p class="note' + (t.length ? " hit" : "") + '">' + mark(r.note, t) + "</p>" : "") +
+        '<a class="go" href="' + esc(reelHref(r)) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(label) +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg>' +
+        "</a>" +
+      "</article>";
+  }
+
+  function renderChips() {
+    var counts = new Map();
+    state.recipes.forEach(function (r) {
+      (r.ingredients || []).forEach(function (i) {
+        counts.set(i, (counts.get(i) || 0) + 1);
+      });
+    });
+
+    var list = Array.from(counts.entries()).sort(function (a, b) {
+      return b[1] - a[1] || a[0].localeCompare(b[0], "ko");
+    });
+
+    el.chips.innerHTML = list.map(function (entry) {
+      var name = entry[0], n = entry[1];
+      var on = state.picked.has(name);
+      return '<button class="chip" type="button" data-ing="' + esc(name) + '" aria-pressed="' + on + '">' +
+        esc(name) + '<span class="n">' + n + "</span></button>";
+    }).join("");
+  }
+
+  function render() {
+    var shown = state.recipes.filter(matches);
+
+    el.grid.innerHTML = shown.map(cardHTML).join("");
+
+    var filtering = !!(norm(state.query) || state.picked.size);
+    el.reset.hidden = !filtering;
+    el.clear.hidden = !state.query;
+
+    if (filtering) {
+      el.count.innerHTML = "조건에 맞는 <strong>" + shown.length + "</strong>개 / 전체 " + state.recipes.length + "개";
+    } else {
+      el.count.innerHTML = "전체 <strong>" + state.recipes.length + "</strong>개 레시피";
+    }
+
+    el.empty.hidden = shown.length > 0;
+    if (!shown.length) {
+      el.emptyText.innerHTML = state.recipes.length
+        ? "조건에 맞는 레시피가 없어요. 다른 재료로 찾아보실래요?"
+        : "아직 저장된 레시피가 없어요.";
+    }
+  }
+
+  function readQueryFromURL() {
+    try {
+      var p = new URLSearchParams(location.search);
+      var q = p.get("q");
+      if (q) { state.query = q; el.q.value = q; }
+      var ings = p.get("ing");
+      if (ings) {
+        ings.split(",").map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
+          state.picked.add(s);
+        });
+      }
+    } catch (e) { /* URLSearchParams 미지원 무시 */ }
+  }
+
+  function load() {
+    fetch("recipes.json", { cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data.recipes || []);
+        state.recipes = list.filter(function (r) { return r && r.title; });
+        readQueryFromURL();
+        renderChips();
+        render();
+      })
+      .catch(function (err) {
+        el.count.textContent = "";
+        el.empty.hidden = false;
+        el.emptyText.innerHTML =
+          "레시피 목록을 불러오지 못했어요.<br><span style=\"font-size:12.5px\">" + esc(err.message) + "</span>";
+      });
+  }
+
+  el.q.addEventListener("input", function () {
+    state.query = el.q.value;
+    render();
+  });
+
+  el.clear.addEventListener("click", function () {
+    state.query = "";
+    el.q.value = "";
+    el.q.focus();
+    render();
+  });
+
+  el.chips.addEventListener("click", function (e) {
+    var btn = e.target.closest(".chip");
+    if (!btn) return;
+    var ing = btn.getAttribute("data-ing");
+    if (state.picked.has(ing)) state.picked.delete(ing);
+    else state.picked.add(ing);
+    btn.setAttribute("aria-pressed", state.picked.has(ing) ? "true" : "false");
+    render();
+  });
+
+  el.reset.addEventListener("click", function () {
+    state.query = "";
+    state.picked.clear();
+    el.q.value = "";
+    renderChips();
+    render();
+  });
+
+  // 데스크톱: / 키로 검색창 포커스, Esc로 비우기
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== el.q) {
+      e.preventDefault();
+      el.q.focus();
+    } else if (e.key === "Escape" && document.activeElement === el.q) {
+      state.query = "";
+      el.q.value = "";
+      render();
+    }
+  });
+
+  // 스크롤하면 제목 줄을 접어 검색창·칩만 상단에 남깁니다
+  var header = document.querySelector("header.top");
+  var ticking = false;
+  window.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(function () {
+      header.classList.toggle("compact", window.scrollY > 56);
+      ticking = false;
+    });
+  }, { passive: true });
+
+  load();
+})();
+</script>
+</body>
+</html>
