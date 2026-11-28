@@ -396,6 +396,16 @@
     padding: 1px 5px;
   }
 
+  /* 태블릿·PC에서는 재료 칩을 여러 줄로 펼쳐 마지막 칩이 잘리지 않게 */
+  @media (min-width: 721px) {
+    .chips {
+      flex-wrap: wrap;
+      overflow-x: visible;
+      row-gap: 8px;
+      padding-bottom: 14px;
+    }
+  }
+
   @media (max-width: 480px) {
     .wrap { padding: 0 14px; }
     .brand h1 { font-size: 17.5px; }
