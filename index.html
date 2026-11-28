@@ -169,6 +169,10 @@
     cursor: pointer;
   }
 
+  .search .clear[hidden] { display: none; }
+
+  [hidden] { display: none !important; }
+
   .chips {
     display: flex;
     gap: 8px;
@@ -423,7 +427,7 @@
         <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
       </svg>
       <input id="q" type="search" inputmode="search" enterkeyhint="search"
-             placeholder="재료나 요리 이름으로 검색 (예: 계란, 두부, 양파)"
+             placeholder="재료·요리 검색 (예: 계란)"
              aria-label="재료나 요리 이름으로 검색" autocomplete="off" autocorrect="off" spellcheck="false">
       <button class="clear" id="clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
     </div>
